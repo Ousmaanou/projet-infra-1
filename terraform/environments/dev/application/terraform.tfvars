@@ -1,0 +1,5 @@
+project       = "heh"
+env           = "dev"
+region        = "us-east-1"
+state_bucket  = "heh-tfstate-dev-ousma"
+instance_type = "t3.micro"
