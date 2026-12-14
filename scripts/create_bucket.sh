@@ -5,7 +5,7 @@ set -euo pipefail
 
 REGION="us-east-1"
 PREFIX="heh-tfstate"
-SUFFIX="${SUFFIX:-}"          # ex. SUFFIX="-ousma" si les noms sont déjà pris
+SUFFIX="${SUFFIX:--ousma}"     # "heh-tfstate-<env>" était déjà pris : suffixe "-ousma"
 ENVS=("dev" "staging" "prod")
 
 for ENV in "${ENVS[@]}"; do
