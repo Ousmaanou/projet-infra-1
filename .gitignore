@@ -1,0 +1,25 @@
+### Terraform : état et dossier de travail local ###
+*.tfstate
+*.tfstate.*
+.terraform/
+crash.log
+crash.*.log
+
+### Terraform : fichiers de plan (peuvent contenir des valeurs sensibles) ###
+*.tfplan
+tfplan
+
+### Identifiants et secrets ###
+.aws/
+credentials
+.env
+.env.*
+*.pem
+*.key
+
+### Infracost (fiche 3) ###
+.infracost/
+
+### Système et éditeur ###
+.DS_Store
+.vscode/
