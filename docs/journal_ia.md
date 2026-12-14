@@ -12,3 +12,15 @@ qui vérifie le résultat et qui dois pouvoir tout expliquer.
 | 14/12 — Fiche 1 | Qu'il m'explique le script qui crée les buckets | `set -euo pipefail` arrête tout à la première erreur, et le script peut être relancé sans problème | J'ai lancé le script, puis j'ai vérifié chaque bucket avec `aws s3api` |
 | 14/12 — Fiche 1 | Pourquoi j'avais l'erreur `BucketAlreadyExists` | Un nom de bucket doit être unique dans le monde | J'ai ajouté `-ousma` aux noms et je l'ai écrit dans le README |
 | 14/12 — Fiche 1 | (Erreur de ma part) | J'ai envoyé une capture où on voyait mon numéro de compte AWS | Maintenant, je cache ces infos avant d'envoyer quoi que ce soit |
+
+## Fiche 2 : Terraform (network + application)
+
+**Comment j'ai utilisé l'IA :** Claude est un outil de soutien, il ne fait pas le travail à ma place. Je m'en sers pour comprendre ce que je fais. Le prof a autorisé que l'IA génère le code, à condition que je le comprenne. Donc pour chaque fichier, je me suis fait expliquer chaque ligne : à quoi elle sert et ce qui se passe si on l'enlève. Les commandes (init, plan, apply, destroy), c'est moi qui les ai lancées, et j'ai vérifié les résultats moi-même.
+
+| Ce que j'ai demandé | Ce que l'IA m'a donné | Ce que j'ai vérifié / compris |
+|---|---|---|
+| Expliquer Terraform depuis zéro (provider, ressource, module, variable, state) | Des explications simples avec des exemples, en s'appuyant sur le cours | Je sais expliquer chaque mot et le rôle du state dans S3 |
+| Le backend S3 et pourquoi 2 composants (network / application) | Le fichier backend.tf, et pourquoi on sépare les states | Deux states séparés : je peux détruire l'application sans toucher au réseau |
+| Le composant network avec le module VPC officiel | main.tf, variables.tf, terraform.tfvars, outputs.tf | plan = 19 ressources, apply OK, puis destroy |
+| Le module application (Security Group + EC2 Nginx) | Le module + le template user_data | Port 80 seulement, pas de SSH, IMDSv2 ; la page « heh - dev » s'affiche |
+| Relier application et network avec terraform_remote_state | Le data source qui lit les outputs du network dans S3 | Le subnet_id dans le plan était le même que l'output du network |
