@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
 
-# DECISION SECURITE (provisoire) : a valider avec la doc officielle GitHub
+# le robot peut seulement lire le code
 permissions:
   contents: read
 
@@ -65,10 +65,10 @@ jobs:
         with:
           name: tfplan-dev-network-${{ github.sha }}
           path: terraform/environments/dev/network/tfplan
-          retention-days: 7 # DECISION SECURITE (provisoire)
+          retention-days: 7 # on garde le plan 7 jours
 
       - name: Approbation manuelle (prod uniquement)
-        if: env.ENVIRONNEMENT == 'dev' # TEST TEMPORAIRE : remettre 'prod' apres le test
+        if: env.ENVIRONNEMENT == 'prod'
         timeout-minutes: 30
         uses: trstringer/manual-approval@v1
         with:
@@ -152,10 +152,10 @@ jobs:
         with:
           name: tfplan-dev-application-${{ github.sha }}
           path: terraform/environments/dev/application/tfplan
-          retention-days: 7 # DECISION SECURITE (provisoire)
+          retention-days: 7 # on garde le plan 7 jours
 
       - name: Approbation manuelle (prod uniquement)
-        if: env.ENVIRONNEMENT == 'dev' # TEST TEMPORAIRE : remettre 'prod' apres le test
+        if: env.ENVIRONNEMENT == 'prod'
         timeout-minutes: 30
         uses: trstringer/manual-approval@v1
         with:
