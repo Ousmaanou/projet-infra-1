@@ -82,10 +82,22 @@ jobs:
           exit ${PIPESTATUS[0]}
         continue-on-error: true
 
+      - name: Installer Infracost
+        uses: infracost/actions/setup@v3
+        with:
+          api-key: ${{ secrets.INFRACOST_API_KEY }}
+
+      - name: Infracost
+        id: infracost
+        run: |
+          infracost breakdown --path . --format table --out-file infracost.txt
+          cat infracost.txt
+        continue-on-error: true
+
       - name: Verification finale
         if: always()
         run: |
-          echo "fmt=${{ steps.fmt.outcome }} init=${{ steps.init.outcome }} validate=${{ steps.validate.outcome }} plan=${{ steps.plan.outcome }} checkov=${{ steps.checkov.outcome }}"
+          echo "fmt=${{ steps.fmt.outcome }} init=${{ steps.init.outcome }} validate=${{ steps.validate.outcome }} plan=${{ steps.plan.outcome }} checkov=${{ steps.checkov.outcome }} infracost=${{ steps.infracost.outcome }}"
           if [ "${{ steps.plan.outcome }}" == "failure" ] || [ "${{ steps.checkov.outcome }}" == "failure" ]; then
             echo "Le plan ou Checkov a echoue"
             exit 1
