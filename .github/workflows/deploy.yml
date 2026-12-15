@@ -16,9 +16,7 @@ jobs:
   network-dev:
     name: deploy network (dev)
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: write
+    environment: dev
     env:
       ENVIRONNEMENT: dev
     defaults:
@@ -103,9 +101,7 @@ jobs:
     name: deploy application (dev)
     needs: network-dev
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: write
+    environment: dev
     env:
       ENVIRONNEMENT: dev
     defaults:
@@ -206,9 +202,7 @@ jobs:
     name: deploy network (staging)
     needs: application-dev
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: write
+    environment: staging
     env:
       ENVIRONNEMENT: staging
     defaults:
@@ -293,9 +287,7 @@ jobs:
     name: deploy application (staging)
     needs: network-staging
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: write
+    environment: staging
     env:
       ENVIRONNEMENT: staging
     defaults:
