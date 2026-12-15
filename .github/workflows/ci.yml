@@ -10,15 +10,16 @@ permissions:
 
 jobs:
   terraform:
-    name: terraform (${{ matrix.component }})
+    name: terraform (${{ matrix.env }}/${{ matrix.component }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        env: [dev, staging]
         component: [network, application]
     defaults:
       run:
-        working-directory: terraform/environments/dev/${{ matrix.component }}
+        working-directory: terraform/environments/${{ matrix.env }}/${{ matrix.component }}
     steps:
       - name: Recuperer le code
         uses: actions/checkout@v4
@@ -56,7 +57,7 @@ jobs:
         id: network_check
         if: matrix.component == 'application'
         run: |
-          COUNT=$(aws s3 cp s3://heh-tfstate-dev-ousma/network/terraform.tfstate - 2>/dev/null | jq '.outputs | length' || echo 0)
+          COUNT=$(aws s3 cp s3://heh-tfstate-${{ matrix.env }}-ousma/network/terraform.tfstate - 2>/dev/null | jq '.outputs | length' || echo 0)
           if [ "${COUNT:-0}" -gt 0 ]; then
             READY=true
             echo "Network deploye : le plan application sera genere."
@@ -98,7 +99,7 @@ jobs:
         if: always()
         uses: actions/github-script@v7
         env:
-          DOSSIER: terraform/environments/dev/${{ matrix.component }}
+          DOSSIER: terraform/environments/${{ matrix.env }}/${{ matrix.component }}
           PLAN: ${{ steps.plan.outputs.stdout }}
         with:
           script: |
