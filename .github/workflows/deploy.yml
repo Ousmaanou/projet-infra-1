@@ -1,0 +1,155 @@
+name: CD Terraform
+
+on:
+  push:
+    branches: [main]
+
+# DECISION SECURITE (provisoire) : a valider avec la doc officielle GitHub
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  network-dev:
+    name: deploy network (dev)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform/environments/dev/network
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Configurer les identifiants AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Installer Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      - name: terraform init
+        run: terraform init -input=false
+
+      - name: terraform plan (enregistre dans un fichier)
+        run: terraform plan -input=false -no-color -out=tfplan
+
+      - name: Plan lisible dans le resume
+        run: |
+          {
+            echo "## Plan : dev/network"
+            echo "<details><summary>Voir le plan</summary>"
+            echo ""
+            echo '```terraform'
+            terraform show -no-color tfplan
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Conserver le plan (artefact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-dev-network-${{ github.sha }}
+          path: terraform/environments/dev/network/tfplan
+          retention-days: 7 # DECISION SECURITE (provisoire)
+
+      - name: terraform apply (du plan enregistre)
+        run: terraform apply -input=false tfplan
+
+      - name: Outputs dans le resume
+        run: |
+          {
+            echo "## Deploiement : dev/network"
+            echo "Commit : ${{ github.sha }} - Run : ${{ github.run_id }}"
+            echo '```'
+            terraform output -no-color
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  application-dev:
+    name: deploy application (dev)
+    needs: network-dev
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform/environments/dev/application
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Configurer les identifiants AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Installer Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      - name: terraform init
+        run: terraform init -input=false
+
+      - name: terraform plan (enregistre dans un fichier)
+        run: terraform plan -input=false -no-color -out=tfplan
+
+      - name: Plan lisible dans le resume
+        run: |
+          {
+            echo "## Plan : dev/application"
+            echo "<details><summary>Voir le plan</summary>"
+            echo ""
+            echo '```terraform'
+            terraform show -no-color tfplan
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Conserver le plan (artefact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-dev-application-${{ github.sha }}
+          path: terraform/environments/dev/application/tfplan
+          retention-days: 7 # DECISION SECURITE (provisoire)
+
+      - name: terraform apply (du plan enregistre)
+        run: terraform apply -input=false tfplan
+
+      - name: Outputs dans le resume
+        run: |
+          {
+            echo "## Deploiement : dev/application"
+            echo "Commit : ${{ github.sha }} - Run : ${{ github.run_id }}"
+            echo '```'
+            terraform output -no-color
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verifier l'acces HTTP
+        run: |
+          URL=$(terraform output -raw website_url)
+          echo "URL : $URL"
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 5 "$URL" | grep -q "heh - dev"; then
+              echo "Nginx repond"
+              echo "Site OK : $URL" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Tentative $i : pas encore pret, on attend 10 s"
+            sleep 10
+          done
+          echo "Nginx ne repond pas apres 5 minutes"
+          exit 1
