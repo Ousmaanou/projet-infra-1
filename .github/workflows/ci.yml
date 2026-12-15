@@ -1,0 +1,198 @@
+name: CI Terraform
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  terraform:
+    name: terraform (${{ matrix.component }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [network, application]
+    defaults:
+      run:
+        working-directory: terraform/environments/dev/${{ matrix.component }}
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Configurer les identifiants AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Installer Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+
+      - name: terraform fmt -check
+        id: fmt
+        working-directory: terraform
+        run: terraform fmt -check -recursive
+        continue-on-error: true
+
+      - name: terraform init
+        id: init
+        run: terraform init -input=false
+        continue-on-error: true
+
+      - name: terraform validate
+        id: validate
+        run: terraform validate -no-color
+        continue-on-error: true
+
+      - name: Verifier que le network est deploye
+        id: network_check
+        if: matrix.component == 'application'
+        run: |
+          COUNT=$(aws s3 cp s3://heh-tfstate-dev-ousma/network/terraform.tfstate - 2>/dev/null | jq '.outputs | length' || echo 0)
+          if [ "${COUNT:-0}" -gt 0 ]; then
+            READY=true
+            echo "Network deploye : le plan application sera genere."
+          else
+            READY=false
+            echo "Network non deploye : plan application impossible, il est saute."
+          fi
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+
+      - name: terraform plan
+        id: plan
+        if: matrix.component == 'network' || steps.network_check.outputs.ready == 'true'
+        run: terraform plan -no-color -input=false
+        continue-on-error: true
+
+      - name: Installer Checkov
+        run: pipx install checkov
+
+      - name: Checkov
+        id: checkov
+        run: |
+          checkov -d . --framework terraform --compact --quiet 2>&1 | tee checkov.txt
+          exit ${PIPESTATUS[0]}
+        continue-on-error: true
+
+      - name: Installer Infracost
+        uses: infracost/actions/setup@v3
+        with:
+          api-key: ${{ secrets.INFRACOST_API_KEY }}
+
+      - name: Infracost
+        id: infracost
+        run: |
+          infracost breakdown --path . --format table --out-file infracost.txt
+          cat infracost.txt
+        continue-on-error: true
+
+      - name: Commentaire sur la PR
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          DOSSIER: terraform/environments/dev/${{ matrix.component }}
+          PLAN: ${{ steps.plan.outputs.stdout }}
+        with:
+          script: |
+            const fs = require('fs');
+            const dossier = process.env.DOSSIER;
+            const bt = '```';
+
+            const lire = (fichier) => {
+              const chemin = `${dossier}/${fichier}`;
+              return fs.existsSync(chemin) ? fs.readFileSync(chemin, 'utf8') : '';
+            };
+
+            const echecs = lire('checkov.txt').split('\n')
+              .filter(l => l.startsWith('Check:') || l.includes('FAILED for resource'))
+              .join('\n');
+            const couts = lire('infracost.txt') || 'Pas d estimation disponible';
+            const plan = (process.env.PLAN || 'Plan non genere (network non deploye)').slice(0, 50000);
+
+            const marqueur = `<!-- ci-terraform-${dossier} -->`;
+            const corps = `${marqueur}
+            ### CI results for: \`${dossier}\`
+
+            #### Terraform Format and Style 🖌 \`${{ steps.fmt.outcome }}\`
+            #### Terraform Initialization ⚙️ \`${{ steps.init.outcome }}\`
+            #### Terraform Validation 🤖 \`${{ steps.validate.outcome }}\`
+            #### Checkov security scan 🔒 \`${{ steps.checkov.outcome }}\`
+
+            <details><summary>Regles Checkov en echec</summary>
+
+            ${bt}
+            ${echecs || 'Aucune regle en echec'}
+            ${bt}
+
+            </details>
+
+            #### Terraform Plan 📖 \`${{ steps.plan.outcome }}\`
+
+            <details><summary>Show Plan</summary>
+
+            ${bt}terraform
+            ${plan}
+            ${bt}
+
+            </details>
+
+            #### Estimation des couts (Infracost) 💰
+
+            <details><summary>Show costs</summary>
+
+            ${bt}
+            ${couts}
+            ${bt}
+
+            </details>`;
+
+            const { data: commentaires } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const ancien = commentaires.find(c => c.body.includes(marqueur));
+
+            if (ancien) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: ancien.id,
+                body: corps,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: corps,
+              });
+            }
+
+      - name: Verification finale
+        if: always()
+        run: |
+          echo "fmt=${{ steps.fmt.outcome }} init=${{ steps.init.outcome }} validate=${{ steps.validate.outcome }} plan=${{ steps.plan.outcome }} checkov=${{ steps.checkov.outcome }} infracost=${{ steps.infracost.outcome }}"
+          if [ "${{ steps.plan.outcome }}" == "failure" ] || [ "${{ steps.checkov.outcome }}" == "failure" ]; then
+            echo "Le plan ou Checkov a echoue"
+            exit 1
+          fi
+
+  alls-green:
+    name: alls-green
+    if: always()
+    needs: [terraform]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verifier que tous les jobs sont verts
+        uses: re-actors/alls-green@release/v1
+        with:
+          jobs: ${{ toJSON(needs) }}

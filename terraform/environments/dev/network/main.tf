@@ -25,6 +25,7 @@ provider "aws" {
 
 ### Réseau : module VPC officiel ###
 module "vpc" {
+  # checkov:skip=CKV_TF_1: Module officiel du Terraform Registry avec version contrainte, le hash de commit ne s applique qu aux sources Git
   source  = "terraform-aws-modules/vpc/aws"
   version = "~> 6.0"
 
