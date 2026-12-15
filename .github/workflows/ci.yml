@@ -185,3 +185,14 @@ jobs:
             echo "Le plan ou Checkov a echoue"
             exit 1
           fi
+
+  alls-green:
+    name: alls-green
+    if: always()
+    needs: [terraform]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verifier que tous les jobs sont verts
+        uses: re-actors/alls-green@release/v1
+        with:
+          jobs: ${{ toJSON(needs) }}
