@@ -72,11 +72,21 @@ jobs:
         run: terraform plan -no-color -input=false
         continue-on-error: true
 
+      - name: Installer Checkov
+        run: pipx install checkov
+
+      - name: Checkov
+        id: checkov
+        run: |
+          checkov -d . --framework terraform --compact --quiet 2>&1 | tee checkov.txt
+          exit ${PIPESTATUS[0]}
+        continue-on-error: true
+
       - name: Verification finale
         if: always()
         run: |
-          echo "fmt=${{ steps.fmt.outcome }} init=${{ steps.init.outcome }} validate=${{ steps.validate.outcome }} plan=${{ steps.plan.outcome }}"
-          if [ "${{ steps.plan.outcome }}" == "failure" ]; then
-            echo "Le plan a echoue"
+          echo "fmt=${{ steps.fmt.outcome }} init=${{ steps.init.outcome }} validate=${{ steps.validate.outcome }} plan=${{ steps.plan.outcome }} checkov=${{ steps.checkov.outcome }}"
+          if [ "${{ steps.plan.outcome }}" == "failure" ] || [ "${{ steps.checkov.outcome }}" == "failure" ]; then
+            echo "Le plan ou Checkov a echoue"
             exit 1
           fi
