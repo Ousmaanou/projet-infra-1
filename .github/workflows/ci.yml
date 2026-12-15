@@ -52,8 +52,23 @@ jobs:
         run: terraform validate -no-color
         continue-on-error: true
 
+      - name: Verifier que le network est deploye
+        id: network_check
+        if: matrix.component == 'application'
+        run: |
+          COUNT=$(aws s3 cp s3://heh-tfstate-dev-ousma/network/terraform.tfstate - 2>/dev/null | jq '.outputs | length' || echo 0)
+          if [ "${COUNT:-0}" -gt 0 ]; then
+            READY=true
+            echo "Network deploye : le plan application sera genere."
+          else
+            READY=false
+            echo "Network non deploye : plan application impossible, il est saute."
+          fi
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+
       - name: terraform plan
         id: plan
+        if: matrix.component == 'network' || steps.network_check.outputs.ready == 'true'
         run: terraform plan -no-color -input=false
         continue-on-error: true
 
@@ -61,7 +76,7 @@ jobs:
         if: always()
         run: |
           echo "fmt=${{ steps.fmt.outcome }} init=${{ steps.init.outcome }} validate=${{ steps.validate.outcome }} plan=${{ steps.plan.outcome }}"
-          if [ "${{ steps.plan.outcome }}" != "success" ]; then
+          if [ "${{ steps.plan.outcome }}" == "failure" ]; then
             echo "Le plan a echoue"
             exit 1
           fi
