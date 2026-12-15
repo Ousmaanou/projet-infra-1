@@ -94,6 +94,89 @@ jobs:
           cat infracost.txt
         continue-on-error: true
 
+      - name: Commentaire sur la PR
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          DOSSIER: terraform/environments/dev/${{ matrix.component }}
+          PLAN: ${{ steps.plan.outputs.stdout }}
+        with:
+          script: |
+            const fs = require('fs');
+            const dossier = process.env.DOSSIER;
+            const bt = '```';
+
+            const lire = (fichier) => {
+              const chemin = `${dossier}/${fichier}`;
+              return fs.existsSync(chemin) ? fs.readFileSync(chemin, 'utf8') : '';
+            };
+
+            const echecs = lire('checkov.txt').split('\n')
+              .filter(l => l.startsWith('Check:') || l.includes('FAILED for resource'))
+              .join('\n');
+            const couts = lire('infracost.txt') || 'Pas d estimation disponible';
+            const plan = (process.env.PLAN || 'Plan non genere (network non deploye)').slice(0, 50000);
+
+            const marqueur = `<!-- ci-terraform-${dossier} -->`;
+            const corps = `${marqueur}
+            ### CI results for: \`${dossier}\`
+
+            #### Terraform Format and Style 🖌 \`${{ steps.fmt.outcome }}\`
+            #### Terraform Initialization ⚙️ \`${{ steps.init.outcome }}\`
+            #### Terraform Validation 🤖 \`${{ steps.validate.outcome }}\`
+            #### Checkov security scan 🔒 \`${{ steps.checkov.outcome }}\`
+
+            <details><summary>Regles Checkov en echec</summary>
+
+            ${bt}
+            ${echecs || 'Aucune regle en echec'}
+            ${bt}
+
+            </details>
+
+            #### Terraform Plan 📖 \`${{ steps.plan.outcome }}\`
+
+            <details><summary>Show Plan</summary>
+
+            ${bt}terraform
+            ${plan}
+            ${bt}
+
+            </details>
+
+            #### Estimation des couts (Infracost) 💰
+
+            <details><summary>Show costs</summary>
+
+            ${bt}
+            ${couts}
+            ${bt}
+
+            </details>`;
+
+            const { data: commentaires } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const ancien = commentaires.find(c => c.body.includes(marqueur));
+
+            if (ancien) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: ancien.id,
+                body: corps,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: corps,
+              });
+            }
+
       - name: Verification finale
         if: always()
         run: |
