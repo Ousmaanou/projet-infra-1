@@ -187,10 +187,22 @@ jobs:
             exit 1
           fi
 
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Verifier la syntaxe des workflows
+        run: |
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
+          ./actionlint -color -shellcheck= -pyflakes=
+
   alls-green:
     name: alls-green
     if: always()
-    needs: [terraform]
+    needs: [terraform, actionlint]
     runs-on: ubuntu-latest
     steps:
       - name: Verifier que tous les jobs sont verts
