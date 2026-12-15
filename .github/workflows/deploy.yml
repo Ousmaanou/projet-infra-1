@@ -16,6 +16,11 @@ jobs:
   network-dev:
     name: deploy network (dev)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      ENVIRONNEMENT: dev
     defaults:
       run:
         working-directory: terraform/environments/dev/network
@@ -62,6 +67,25 @@ jobs:
           path: terraform/environments/dev/network/tfplan
           retention-days: 7 # DECISION SECURITE (provisoire)
 
+      - name: Approbation manuelle (prod uniquement)
+        if: env.ENVIRONNEMENT == 'dev' # TEST TEMPORAIRE : remettre 'prod' apres le test
+        timeout-minutes: 30
+        uses: trstringer/manual-approval@v1
+        with:
+          secret: ${{ github.token }}
+          approvers: Ousmaanou,MaxClos
+          minimum-approvals: 1
+          exclude-workflow-initiator-as-approver: true
+          fail-on-denial: true
+          issue-title: "Approbation : deploiement ${{ env.ENVIRONNEMENT }}/network"
+          issue-body: |
+            Deploiement en attente de ${{ env.ENVIRONNEMENT }}/network.
+            Commit : ${{ github.sha }}
+            Lance par : ${{ github.actor }}
+            Plan a verifier (resume du run + artefact tfplan-${{ env.ENVIRONNEMENT }}-network-${{ github.sha }}) :
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            Repondre "approve" pour deployer, ou "deny" pour refuser.
+
       - name: terraform apply (du plan enregistre)
         run: terraform apply -input=false tfplan
 
@@ -79,6 +103,11 @@ jobs:
     name: deploy application (dev)
     needs: network-dev
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      ENVIRONNEMENT: dev
     defaults:
       run:
         working-directory: terraform/environments/dev/application
@@ -124,6 +153,25 @@ jobs:
           name: tfplan-dev-application-${{ github.sha }}
           path: terraform/environments/dev/application/tfplan
           retention-days: 7 # DECISION SECURITE (provisoire)
+
+      - name: Approbation manuelle (prod uniquement)
+        if: env.ENVIRONNEMENT == 'dev' # TEST TEMPORAIRE : remettre 'prod' apres le test
+        timeout-minutes: 30
+        uses: trstringer/manual-approval@v1
+        with:
+          secret: ${{ github.token }}
+          approvers: Ousmaanou,MaxClos
+          minimum-approvals: 1
+          exclude-workflow-initiator-as-approver: true
+          fail-on-denial: true
+          issue-title: "Approbation : deploiement ${{ env.ENVIRONNEMENT }}/application"
+          issue-body: |
+            Deploiement en attente de ${{ env.ENVIRONNEMENT }}/application.
+            Commit : ${{ github.sha }}
+            Lance par : ${{ github.actor }}
+            Plan a verifier (resume du run + artefact tfplan-${{ env.ENVIRONNEMENT }}-application-${{ github.sha }}) :
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            Repondre "approve" pour deployer, ou "deny" pour refuser.
 
       - name: terraform apply (du plan enregistre)
         run: terraform apply -input=false tfplan
