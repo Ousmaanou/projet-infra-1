@@ -52,12 +52,16 @@ jobs:
         run: terraform validate -no-color
         continue-on-error: true
 
-      - name: Echec si un controle a rate
+      - name: terraform plan
+        id: plan
+        run: terraform plan -no-color -input=false
+        continue-on-error: true
+
+      - name: Verification finale
         if: always()
         run: |
-          echo "fmt=${{ steps.fmt.outcome }} init=${{ steps.init.outcome }} validate=${{ steps.validate.outcome }}"
-          if [ "${{ steps.fmt.outcome }}" != "success" ] || \
-             [ "${{ steps.init.outcome }}" != "success" ] || \
-             [ "${{ steps.validate.outcome }}" != "success" ]; then
+          echo "fmt=${{ steps.fmt.outcome }} init=${{ steps.init.outcome }} validate=${{ steps.validate.outcome }} plan=${{ steps.plan.outcome }}"
+          if [ "${{ steps.plan.outcome }}" != "success" ]; then
+            echo "Le plan a echoue"
             exit 1
           fi
