@@ -24,3 +24,16 @@ qui vérifie le résultat et qui dois pouvoir tout expliquer.
 | Le composant network avec le module VPC officiel | main.tf, variables.tf, terraform.tfvars, outputs.tf | plan = 19 ressources, apply OK, puis destroy |
 | Le module application (Security Group + EC2 Nginx) | Le module + le template user_data | Port 80 seulement, pas de SSH, IMDSv2 ; la page « heh - dev » s'affiche |
 | Relier application et network avec terraform_remote_state | Le data source qui lit les outputs du network dans S3 | Le subnet_id dans le plan était le même que l'output du network |
+
+## Fiche 3 : Intégration continue (GitHub Actions)
+
+**Comment j'ai utilisé l'IA :** comme pour les fiches d'avant, Claude est un outil de soutien. On a travaillé ensemble, étape par étape, pour que je comprenne ce que je fais. D'abord la théorie (pipeline, workflow, job, step, matrice, needs, always), avec des schémas. Ensuite le workflow, construit bloc par bloc dans l'ordre de la fiche : Claude me proposait le bloc et m'expliquait chaque ligne, puis c'est moi qui l'ajoutais, qui faisais le push, qui lisais les résultats dans GitHub Actions et qui décidais quoi faire en cas d'erreur. Je n'ai jamais envoyé mes clés AWS, ma clé Infracost ni mes secrets GitHub : seulement des messages d'erreur.
+
+| Ce que j'ai demandé | Ce que l'IA m'a apporté | Ce que j'ai fait / compris |
+|---|---|---|
+| Comprendre GitHub Actions (workflow, job, step, matrice, needs, always) | Des explications simples avec le cours et des schémas du pipeline | Je sais expliquer : les jobs de la matrice tournent en parallèle, les steps dans l'ordre, alls-green attend les deux |
+| Les secrets GitHub et la clé Infracost | Où trouver les valeurs, comment créer les secrets | J'ai créé les 4 secrets moi-même, je sais qu'il faut mettre à jour les clés AWS à chaque session du lab |
+| Construire le workflow (12 étapes de la fiche) | Les blocs du workflow, un par un, avec l'explication de chaque ligne | J'ai poussé chaque étape et vérifié le résultat de chaque run (#1 à #8) |
+| Le plan de l'application qui échouait ("Unsupported attribute") | L'explication : le state du network est vide car le network n'est pas déployé, et 2 solutions possibles | J'ai choisi le plan conditionnel : la CI vérifie dans S3 si le network est déployé, sinon le plan application est sauté |
+| Les 8 alertes Checkov | L'explication de chaque règle et de son risque | J'ai décidé : 3 corrections (sortie limitée à 80/443, disque chiffré, EBS optimized) et 5 justifications écrites dans le code avec checkov:skip |
+| Un check Infracost rouge en double | L'explication : c'était l'application GitHub d'Infracost, pas mon workflow | J'ai désinstallé l'application, Infracost tourne uniquement dans mon workflow |
